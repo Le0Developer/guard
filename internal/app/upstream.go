@@ -7,11 +7,14 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/le0developer/guard/internal/db"
 	"github.com/le0developer/guard/internal/ids"
+	"github.com/le0developer/guard/internal/security"
 	"mime"
 	"net/http"
 	"strings"
 	"time"
 )
+
+var errUpstreamAccount = errors.New("no unique active account matches the upstream email address")
 
 var errUpstreamSessionChanged = errors.New("upstream sign-in is no longer valid")
 
@@ -73,13 +76,14 @@ func lockUpstreamPending(ctx context.Context, q *db.Queries, login db.LoginSessi
 	}
 	return &b, nil
 }
-func (a *App) saveUpstreamBinding(ctx context.Context, p db.UpstreamProvider, user db.User, login db.LoginSession, c upstreamClaims) error {
-	return transaction(ctx, a.Pool, func(q *db.Queries) error {
+func (a *App) saveUpstreamBinding(ctx context.Context, p db.UpstreamProvider, email string, login db.LoginSession, c upstreamClaims) (db.User, error) {
+	var user db.User
+	err := transaction(ctx, a.Pool, func(q *db.Queries) error {
 		current, err := q.LockUpstreamProvider(ctx, p.ID)
 		if err != nil {
 			return err
 		}
-		b := db.UpstreamPendingLogin{LoginSessionID: login.ID, ProviderID: p.ID, UserID: user.ID, MatchedEmail: user.Email, Subject: c.Subject, Sid: c.SessionID, ProviderRevision: p.Revision, TokenIssuedAt: c.IssuedAt}
+		b := db.UpstreamPendingLogin{LoginSessionID: login.ID, ProviderID: p.ID, Subject: c.Subject, Sid: c.SessionID, ProviderRevision: p.Revision, TokenIssuedAt: c.IssuedAt}
 		if err = checkUpstreamBinding(ctx, q, current, b); err != nil {
 			return err
 		}
@@ -99,6 +103,27 @@ func (a *App) saveUpstreamBinding(ctx context.Context, p db.UpstreamProvider, us
 		if err != nil {
 			return err
 		}
+		if err = q.LockUpstreamEmail(ctx, email); err != nil {
+			return err
+		}
+		users, err := q.UpstreamUsersByEmail(ctx, email)
+		if err != nil {
+			return err
+		}
+		switch {
+		case len(users) == 1 && !users[0].Disabled && users[0].DeletedAt == nil && strings.EqualFold(users[0].Email, email):
+			user = users[0]
+		case len(users) == 0 && current.AutoCreateAccounts:
+			user, err = q.CreateUser(ctx, db.CreateUserParams{Username: "upstream-" + security.Token(), Email: email, Role: "User", WebauthnUserID: []byte(security.Token())})
+			if err != nil {
+				return err
+			}
+			if err = a.audit(ctx, q, user.ID, "UpstreamAccountCreated", map[string]any{"provider_id": p.ID}); err != nil {
+				return err
+			}
+		default:
+			return errUpstreamAccount
+		}
 		if _, err = q.UpdateLoginSession(ctx, db.UpdateLoginSessionParams{ID: locked.ID, TokenHash: locked.TokenHash, InternalToken: locked.InternalToken, RedirectUri: locked.RedirectUri, Provider: locked.Provider, State: encoded, ExpiresAt: locked.ExpiresAt}); err != nil {
 			return err
 		}
@@ -107,6 +132,7 @@ func (a *App) saveUpstreamBinding(ctx context.Context, p db.UpstreamProvider, us
 		}
 		return nil
 	})
+	return user, err
 }
 func (a *App) upstreamBackchannelLogout(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")

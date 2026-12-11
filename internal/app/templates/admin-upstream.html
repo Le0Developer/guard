@@ -84,6 +84,13 @@
     </label>
     <small id="enabled-help">Shows this provider on the sign-in page and allows users to log in through it. Turning this off hides it and blocks new sign-ins. Saving also ends existing Guard sessions created through this provider.</small>
   </fieldset>
+  <fieldset>
+    <label>
+      <input name="auto_create_accounts" type="checkbox" {{if .Data.Target.AutoCreateAccounts}}checked{{end}}>
+      Automatically create missing accounts
+    </label>
+    <small>Create a regular user without a password when a verified upstream email has no local account. Disabled or deleted accounts cannot be recreated through sign-in.</small>
+  </fieldset>
   <fieldset data-provider-modes="oidc_discovery oidc_manual">
     <label>
       <input name="backchannel_logout_enabled" type="checkbox" aria-describedby="logout-help" {{if .Data.Target.BackchannelLogoutEnabled}}checked{{end}}>

@@ -68,7 +68,7 @@ func (q *Queries) BindUpstreamSession(ctx context.Context, arg BindUpstreamSessi
 
 const createUpstreamProvider = `-- name: CreateUpstreamProvider :one
 INSERT INTO upstream_providers (slug,name,issuer,authorize_url,token_url,userinfo_url,jwks_url,client_id,client_secret,scopes,pkce,signing_alg,enabled,backchannel_logout_enabled)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method, auto_create_accounts
 `
 
 type CreateUpstreamProviderParams struct {
@@ -132,6 +132,7 @@ func (q *Queries) CreateUpstreamProvider(ctx context.Context, arg CreateUpstream
 		&i.EmailField,
 		&i.EmailVerifiedField,
 		&i.ClientAuthMethod,
+		&i.AutoCreateAccounts,
 	)
 	return i, err
 }
@@ -221,7 +222,7 @@ func (q *Queries) DeleteUpstreamProvider(ctx context.Context, id ids.UpstreamPro
 }
 
 const enabledUpstreamProviders = `-- name: EnabledUpstreamProviders :many
-SELECT id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method FROM upstream_providers WHERE enabled AND deleted_at IS NULL ORDER BY name,id
+SELECT id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method, auto_create_accounts FROM upstream_providers WHERE enabled AND deleted_at IS NULL ORDER BY name,id
 `
 
 func (q *Queries) EnabledUpstreamProviders(ctx context.Context) ([]UpstreamProvider, error) {
@@ -259,6 +260,7 @@ func (q *Queries) EnabledUpstreamProviders(ctx context.Context) ([]UpstreamProvi
 			&i.EmailField,
 			&i.EmailVerifiedField,
 			&i.ClientAuthMethod,
+			&i.AutoCreateAccounts,
 		); err != nil {
 			return nil, err
 		}
@@ -291,7 +293,7 @@ func (q *Queries) GetUpstreamPendingLogin(ctx context.Context, loginSessionID id
 }
 
 const getUpstreamProvider = `-- name: GetUpstreamProvider :one
-SELECT id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method FROM upstream_providers WHERE id=$1
+SELECT id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method, auto_create_accounts FROM upstream_providers WHERE id=$1
 `
 
 func (q *Queries) GetUpstreamProvider(ctx context.Context, id ids.UpstreamProviderID) (UpstreamProvider, error) {
@@ -323,6 +325,7 @@ func (q *Queries) GetUpstreamProvider(ctx context.Context, id ids.UpstreamProvid
 		&i.EmailField,
 		&i.EmailVerifiedField,
 		&i.ClientAuthMethod,
+		&i.AutoCreateAccounts,
 	)
 	return i, err
 }
@@ -372,7 +375,7 @@ func (q *Queries) HasUpstreamLogout(ctx context.Context, arg HasUpstreamLogoutPa
 }
 
 const listUpstreamProviders = `-- name: ListUpstreamProviders :many
-SELECT id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method FROM upstream_providers WHERE deleted_at IS NULL ORDER BY name,id
+SELECT id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method, auto_create_accounts FROM upstream_providers WHERE deleted_at IS NULL ORDER BY name,id
 `
 
 func (q *Queries) ListUpstreamProviders(ctx context.Context) ([]UpstreamProvider, error) {
@@ -410,6 +413,7 @@ func (q *Queries) ListUpstreamProviders(ctx context.Context) ([]UpstreamProvider
 			&i.EmailField,
 			&i.EmailVerifiedField,
 			&i.ClientAuthMethod,
+			&i.AutoCreateAccounts,
 		); err != nil {
 			return nil, err
 		}
@@ -421,8 +425,17 @@ func (q *Queries) ListUpstreamProviders(ctx context.Context) ([]UpstreamProvider
 	return items, nil
 }
 
+const lockUpstreamEmail = `-- name: LockUpstreamEmail :exec
+SELECT pg_advisory_xact_lock(hashtextextended(lower($1::text), 0))
+`
+
+func (q *Queries) LockUpstreamEmail(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, lockUpstreamEmail, email)
+	return err
+}
+
 const lockUpstreamProvider = `-- name: LockUpstreamProvider :one
-SELECT id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method FROM upstream_providers WHERE id=$1 FOR UPDATE
+SELECT id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method, auto_create_accounts FROM upstream_providers WHERE id=$1 FOR UPDATE
 `
 
 func (q *Queries) LockUpstreamProvider(ctx context.Context, id ids.UpstreamProviderID) (UpstreamProvider, error) {
@@ -454,6 +467,7 @@ func (q *Queries) LockUpstreamProvider(ctx context.Context, id ids.UpstreamProvi
 		&i.EmailField,
 		&i.EmailVerifiedField,
 		&i.ClientAuthMethod,
+		&i.AutoCreateAccounts,
 	)
 	return i, err
 }
@@ -500,7 +514,7 @@ func (q *Queries) RecordUpstreamLogout(ctx context.Context, arg RecordUpstreamLo
 }
 
 const setUpstreamProviderSetup = `-- name: SetUpstreamProviderSetup :one
-UPDATE upstream_providers SET configuration_mode=$2,discovery_url=$3,subject_field=$4,email_field=$5,email_verified_field=$6,client_auth_method=$7 WHERE id=$1 RETURNING id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method
+UPDATE upstream_providers SET configuration_mode=$2,discovery_url=$3,subject_field=$4,email_field=$5,email_verified_field=$6,client_auth_method=$7,auto_create_accounts=$8 WHERE id=$1 RETURNING id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method, auto_create_accounts
 `
 
 type SetUpstreamProviderSetupParams struct {
@@ -511,6 +525,7 @@ type SetUpstreamProviderSetupParams struct {
 	EmailField         string                 `json:"email_field"`
 	EmailVerifiedField string                 `json:"email_verified_field"`
 	ClientAuthMethod   string                 `json:"client_auth_method"`
+	AutoCreateAccounts bool                   `json:"auto_create_accounts"`
 }
 
 func (q *Queries) SetUpstreamProviderSetup(ctx context.Context, arg SetUpstreamProviderSetupParams) (UpstreamProvider, error) {
@@ -522,6 +537,7 @@ func (q *Queries) SetUpstreamProviderSetup(ctx context.Context, arg SetUpstreamP
 		arg.EmailField,
 		arg.EmailVerifiedField,
 		arg.ClientAuthMethod,
+		arg.AutoCreateAccounts,
 	)
 	var i UpstreamProvider
 	err := row.Scan(
@@ -550,13 +566,14 @@ func (q *Queries) SetUpstreamProviderSetup(ctx context.Context, arg SetUpstreamP
 		&i.EmailField,
 		&i.EmailVerifiedField,
 		&i.ClientAuthMethod,
+		&i.AutoCreateAccounts,
 	)
 	return i, err
 }
 
 const tryCreateUpstreamProvider = `-- name: TryCreateUpstreamProvider :one
 INSERT INTO upstream_providers (slug,name,issuer,authorize_url,token_url,userinfo_url,jwks_url,client_id,client_secret,scopes,pkce,signing_alg,enabled,backchannel_logout_enabled)
-VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (slug) DO NOTHING RETURNING id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method
+VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (slug) DO NOTHING RETURNING id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method, auto_create_accounts
 `
 
 type TryCreateUpstreamProviderParams struct {
@@ -620,12 +637,13 @@ func (q *Queries) TryCreateUpstreamProvider(ctx context.Context, arg TryCreateUp
 		&i.EmailField,
 		&i.EmailVerifiedField,
 		&i.ClientAuthMethod,
+		&i.AutoCreateAccounts,
 	)
 	return i, err
 }
 
 const updateUpstreamProvider = `-- name: UpdateUpstreamProvider :one
-UPDATE upstream_providers SET name=$2,issuer=$3,authorize_url=$4,token_url=$5,userinfo_url=$6,jwks_url=$7,client_id=$8,client_secret=$9,scopes=$10,pkce=$11,signing_alg=$12,enabled=$13,backchannel_logout_enabled=$14,revision=revision+1,updated_at=now() WHERE id=$1 RETURNING id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method
+UPDATE upstream_providers SET name=$2,issuer=$3,authorize_url=$4,token_url=$5,userinfo_url=$6,jwks_url=$7,client_id=$8,client_secret=$9,scopes=$10,pkce=$11,signing_alg=$12,enabled=$13,backchannel_logout_enabled=$14,revision=revision+1,updated_at=now() WHERE id=$1 RETURNING id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method, auto_create_accounts
 `
 
 type UpdateUpstreamProviderParams struct {
@@ -689,6 +707,7 @@ func (q *Queries) UpdateUpstreamProvider(ctx context.Context, arg UpdateUpstream
 		&i.EmailField,
 		&i.EmailVerifiedField,
 		&i.ClientAuthMethod,
+		&i.AutoCreateAccounts,
 	)
 	return i, err
 }
@@ -738,7 +757,7 @@ func (q *Queries) UpstreamLogoutSessionSubjects(ctx context.Context, arg Upstrea
 }
 
 const upstreamProviderBySlug = `-- name: UpstreamProviderBySlug :one
-SELECT id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method FROM upstream_providers WHERE slug=$1
+SELECT id, slug, name, issuer, authorize_url, token_url, userinfo_url, jwks_url, client_id, client_secret, scopes, pkce, signing_alg, enabled, backchannel_logout_enabled, revision, created_at, updated_at, deleted_at, configuration_mode, discovery_url, subject_field, email_field, email_verified_field, client_auth_method, auto_create_accounts FROM upstream_providers WHERE slug=$1
 `
 
 func (q *Queries) UpstreamProviderBySlug(ctx context.Context, slug string) (UpstreamProvider, error) {
@@ -770,6 +789,46 @@ func (q *Queries) UpstreamProviderBySlug(ctx context.Context, slug string) (Upst
 		&i.EmailField,
 		&i.EmailVerifiedField,
 		&i.ClientAuthMethod,
+		&i.AutoCreateAccounts,
 	)
 	return i, err
+}
+
+const upstreamUsersByEmail = `-- name: UpstreamUsersByEmail :many
+SELECT id, username, email, password, role, disabled, mfa_revision, mfa_failures, mfa_window, webauthn_user_id, created_at, updated_at, deleted_at, force_password_reset FROM users WHERE lower(email)=lower($1) LIMIT 2
+`
+
+func (q *Queries) UpstreamUsersByEmail(ctx context.Context, lower string) ([]User, error) {
+	rows, err := q.db.Query(ctx, upstreamUsersByEmail, lower)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []User{}
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.Email,
+			&i.Password,
+			&i.Role,
+			&i.Disabled,
+			&i.MfaRevision,
+			&i.MfaFailures,
+			&i.MfaWindow,
+			&i.WebauthnUserID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.ForcePasswordReset,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

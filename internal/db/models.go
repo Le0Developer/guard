@@ -380,6 +380,7 @@ type UpstreamProvider struct {
 	EmailField               string                 `json:"email_field"`
 	EmailVerifiedField       string                 `json:"email_verified_field"`
 	ClientAuthMethod         string                 `json:"client_auth_method"`
+	AutoCreateAccounts       bool                   `json:"auto_create_accounts"`
 }
 
 type UpstreamSession struct {

@@ -167,6 +167,7 @@ func adminAuditSnapshot(ctx context.Context, q *db.Queries, target any) (*adminA
 		f["authorize_url"], f["token_url"], f["userinfo_url"], f["jwks_url"] = p.AuthorizeUrl, p.TokenUrl, p.UserinfoUrl, p.JwksUrl
 		f["client_id"], f["scopes"], f["pkce"], f["signing_alg"] = p.ClientID, p.Scopes, p.Pkce, p.SigningAlg
 		f["enabled"], f["backchannel_logout_enabled"], f["deleted"] = p.Enabled, p.BackchannelLogoutEnabled, p.DeletedAt != nil
+		f["auto_create_accounts"] = p.AutoCreateAccounts
 		f["configuration_mode"], f["discovery_url"] = p.ConfigurationMode, p.DiscoveryUrl
 		f["subject_field"], f["email_field"], f["email_verified_field"], f["client_auth_method"] = p.SubjectField, p.EmailField, p.EmailVerifiedField, p.ClientAuthMethod
 		s.credentials["client_secret_changed"] = p.ClientSecret

@@ -115,6 +115,7 @@ func (a *App) adminProviderWrite(w http.ResponseWriter, r *http.Request, actor *
 	p.SigningAlg = old.SigningAlg
 	p.Pkce = r.FormValue("pkce") != ""
 	p.Enabled = r.FormValue("enabled") != ""
+	p.AutoCreateAccounts = r.FormValue("auto_create_accounts") != ""
 	p.BackchannelLogoutEnabled = r.FormValue("backchannel_logout_enabled") != ""
 	if !fresh {
 		if slug := r.FormValue("slug"); slug != "" && slug != old.Slug {
@@ -145,7 +146,7 @@ func (a *App) adminProviderWrite(w http.ResponseWriter, r *http.Request, actor *
 	if err := a.configureUpstream(r, &p, old, fresh); err != nil {
 		return err
 	}
-	setup := db.SetUpstreamProviderSetupParams{ConfigurationMode: p.ConfigurationMode, DiscoveryUrl: p.DiscoveryUrl, SubjectField: p.SubjectField, EmailField: p.EmailField, EmailVerifiedField: p.EmailVerifiedField, ClientAuthMethod: p.ClientAuthMethod}
+	setup := db.SetUpstreamProviderSetupParams{AutoCreateAccounts: p.AutoCreateAccounts, ConfigurationMode: p.ConfigurationMode, DiscoveryUrl: p.DiscoveryUrl, SubjectField: p.SubjectField, EmailField: p.EmailField, EmailVerifiedField: p.EmailVerifiedField, ClientAuthMethod: p.ClientAuthMethod}
 
 	err := a.adminMutation(r, actor, func() any { return p.ID }, func(q *db.Queries, change *adminAuditChange) error {
 		if fresh {

@@ -426,3 +426,66 @@ func TestUpstreamMFARechecksMatchedAccount(t *testing.T) {
 		})
 	}
 }
+
+func TestUpstreamAutoCreateAccounts(t *testing.T) {
+	for _, mode := range []string{"disabled-option", "create", "disabled-user", "deleted-user", "existing", "ambiguous"} {
+		t.Run(mode, func(t *testing.T) {
+			f := newUpstreamFixture(t)
+			ctx := context.Background()
+			if mode != "disabled-option" {
+				if _, err := f.a.Pool.Exec(ctx, "UPDATE upstream_providers SET auto_create_accounts=true WHERE id=$1", f.p.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch mode {
+			case "create", "disabled-option":
+				if _, err := f.a.Pool.Exec(ctx, "UPDATE users SET email='other@example.com' WHERE id=$1", f.user.ID); err != nil {
+					t.Fatal(err)
+				}
+			case "disabled-user":
+				if _, err := f.a.Pool.Exec(ctx, "UPDATE users SET disabled=true WHERE id=$1", f.user.ID); err != nil {
+					t.Fatal(err)
+				}
+			case "deleted-user":
+				if _, err := f.a.Pool.Exec(ctx, "UPDATE users SET deleted_at=now() WHERE id=$1", f.user.ID); err != nil {
+					t.Fatal(err)
+				}
+			case "ambiguous":
+				if _, err := f.a.Q.CreateUser(ctx, db.CreateUserParams{Username: "duplicate", Email: "ALICE@example.com", Role: "User", WebauthnUserID: []byte(security.Token())}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c, q := f.begin(t)
+			w := f.callback(t, c, q)
+			if mode != "create" && mode != "existing" {
+				if w.Code != 403 {
+					t.Fatalf("callback %d: %s", w.Code, w.Body.String())
+				}
+				return
+			}
+			if w.Code != 303 {
+				t.Fatalf("callback %d: %s", w.Code, w.Body.String())
+			}
+			users, err := f.a.Q.UsersByEmail(ctx, "alice@example.com")
+			if err != nil || len(users) != 1 {
+				t.Fatalf("users=%v err=%v", users, err)
+			}
+			u := users[0]
+			if u.Role != "User" || u.Password != "" || u.Disabled {
+				t.Fatalf("unexpected account: %+v", u)
+			}
+			if mode == "create" {
+				if u.ID == f.user.ID || len(u.WebauthnUserID) == 0 {
+					t.Fatal("missing new account identity")
+				}
+				f.login(t)
+				users, err = f.a.Q.UsersByEmail(ctx, "alice@example.com")
+				if err != nil || len(users) != 1 || users[0].ID != u.ID {
+					t.Fatal("repeat login did not reuse account")
+				}
+			} else if u.ID != f.user.ID {
+				t.Fatal("existing account replaced")
+			}
+		})
+	}
+}

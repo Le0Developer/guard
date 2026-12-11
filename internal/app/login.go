@@ -488,16 +488,12 @@ func (a *App) upstreamCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	users, err := a.Q.UsersByEmail(r.Context(), claims.Email)
+	user, err := a.saveUpstreamBinding(r.Context(), p, claims.Email, login, identityClaims)
 	if err != nil {
-		a.serverError(w, r, err)
-		return
-	}
-	if len(users) != 1 || !strings.EqualFold(users[0].Email, claims.Email) {
-		a.fail(w, r, 403, "No unique active account matches the upstream email address.")
-		return
-	}
-	if err = a.saveUpstreamBinding(r.Context(), p, users[0], login, identityClaims); err != nil {
+		if errors.Is(err, errUpstreamAccount) {
+			a.fail(w, r, 403, "No unique active account matches the upstream email address.")
+			return
+		}
 		if errors.Is(err, errUpstreamSessionChanged) || notFound(err) {
 			a.fail(w, r, 403, "Upstream session ended or provider settings changed. Start again.")
 		} else {
@@ -505,7 +501,7 @@ func (a *App) upstreamCallback(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if err = a.afterPrimary(w, r, users[0], login); err != nil {
+	if err = a.afterPrimary(w, r, user, login); err != nil {
 		if errors.Is(err, errUpstreamSessionChanged) || notFound(err) {
 			a.fail(w, r, 403, "Upstream session ended. Start again.")
 		} else {

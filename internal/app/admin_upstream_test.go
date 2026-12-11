@@ -63,7 +63,7 @@ func TestAdminUpstreamLifecycle(t *testing.T) {
 	if w := request("GET", "/admin/providers/new", nil); w.Code != 200 || strings.Contains(w.Body.String(), `name="slug"`) {
 		t.Fatalf("new provider should generate its slug: status %d", w.Code)
 	}
-	form := url.Values{"name": {"Example"}, "issuer": {issuer}, "client_id": {"client"}, "client_secret": {"never-render-this-secret"}, "scopes": {"openid email"}, "signing_alg": {"RS256"}, "pkce": {"on"}, "enabled": {"on"}}
+	form := url.Values{"name": {"Example"}, "issuer": {issuer}, "client_id": {"client"}, "client_secret": {"never-render-this-secret"}, "scopes": {"openid email"}, "signing_alg": {"RS256"}, "pkce": {"on"}, "enabled": {"on"}, "auto_create_accounts": {"on"}}
 	if w := request("POST", "/admin/providers", form); w.Code != 303 {
 		t.Fatalf("create %d %s", w.Code, w.Body.String())
 	}
@@ -71,6 +71,10 @@ func TestAdminUpstreamLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !p.AutoCreateAccounts {
+		t.Fatal("auto-create option was not saved")
+	}
+	form.Del("auto_create_accounts")
 	if w := request("POST", "/admin/providers", form); w.Code != 303 {
 		t.Fatalf("duplicate-name create %d %s", w.Code, w.Body.String())
 	}
@@ -133,7 +137,7 @@ func TestAdminUpstreamLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.Slug != "example" || updated.Enabled || updated.ClientSecret != p.ClientSecret || updated.Revision != p.Revision+1 {
+	if updated.AutoCreateAccounts || updated.Slug != "example" || updated.Enabled || updated.ClientSecret != p.ClientSecret || updated.Revision != p.Revision+1 {
 		t.Fatal("edit did not preserve secret or revise provider")
 	}
 	if _, err = a.Q.GetSession(ctx, s.ID); !notFound(err) {

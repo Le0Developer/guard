@@ -130,6 +130,9 @@ clients receive separate limits based on their actual IP addresses.
 
 Create local user accounts under `/admin/users` with email addresses matching
 their verified upstream addresses. Keep each email unique among active accounts.
+Alternatively, enable **Automatically create missing accounts** on a provider to
+create regular users without passwords on first verified sign-in. This option is
+off by default; disabled or deleted accounts are never recreated by sign-in.
 
 Open **Administration > Login providers** at `/admin/providers`. Add the provider's
 name, client ID and client secret, then choose a setup mode:

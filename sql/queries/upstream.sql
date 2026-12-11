@@ -49,4 +49,10 @@ SELECT s.id,s.user_id FROM sessions s JOIN upstream_sessions u ON u.session_id=s
 AND (sqlc.arg(sid)::text='' OR u.sid=sqlc.arg(sid)) AND (sqlc.arg(subject)::text='' OR u.subject=sqlc.arg(subject)) ORDER BY s.id;
 
 -- name: SetUpstreamProviderSetup :one
-UPDATE upstream_providers SET configuration_mode=$2,discovery_url=$3,subject_field=$4,email_field=$5,email_verified_field=$6,client_auth_method=$7 WHERE id=$1 RETURNING *;
+UPDATE upstream_providers SET configuration_mode=$2,discovery_url=$3,subject_field=$4,email_field=$5,email_verified_field=$6,client_auth_method=$7,auto_create_accounts=$8 WHERE id=$1 RETURNING *;
+
+-- name: LockUpstreamEmail :exec
+SELECT pg_advisory_xact_lock(hashtextextended(lower(sqlc.arg(email)::text), 0));
+
+-- name: UpstreamUsersByEmail :many
+SELECT * FROM users WHERE lower(email)=lower($1) LIMIT 2;
