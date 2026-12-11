@@ -64,8 +64,12 @@ func (a *App) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	method := r.PathValue("method")
-	if method == "" && len(providers) == 0 && !a.Config.PasswordDisabled {
-		method = "password"
+	if method == "" {
+		if len(providers) == 0 && !a.Config.PasswordDisabled {
+			method = "password"
+		} else if len(providers) == 1 && a.Config.PasswordDisabled {
+			method = providers[0].Slug
+		}
 	}
 	var selected *db.UpstreamProvider
 	for _, p := range providers {
