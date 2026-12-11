@@ -5,10 +5,93 @@ import (
 	"encoding/json"
 	"github.com/le0developer/guard/internal/db"
 	"github.com/le0developer/guard/internal/security"
+	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 )
+
+func TestForwardAuthenticatedRequestsBypassRateLimit(t *testing.T) {
+	a, c, u, s := forwardFixture(t)
+	ctx := context.Background()
+	if _, err := a.Q.CreateForwardAuthSession(ctx, db.CreateForwardAuthSessionParams{ClientID: c.ID, UserID: u.ID, SessionID: s.ID, TokenHash: security.Hash("authenticated-app"), Origin: "https://app.example.com", ExpiresAt: time.Now().Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	public, forward := a.Handler(), a.ForwardHandler()
+	for range 59 {
+		w := httptest.NewRecorder()
+		public.ServeHTTP(w, httptest.NewRequest("GET", "/missing", nil))
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("initial API admission: %d", w.Code)
+		}
+	}
+	checkAuthenticated := func(path, original string) {
+		t.Helper()
+		r := forwardRequest(path, original)
+		r.AddCookie(&http.Cookie{Name: forwardCookie(c.ID, "https://app.example.com"), Value: "authenticated-app"})
+		w := httptest.NewRecorder()
+		forward.ServeHTTP(w, r)
+		if w.Code != http.StatusOK || w.Header().Get("X-Guard-Username") != u.Username {
+			t.Fatalf("authenticated check limited: %d %s", w.Code, w.Body.String())
+		}
+	}
+	checkAuthenticated("/auth_request", "/private")
+	checkAuthenticated("/", "/static/app.js")
+	last := httptest.NewRecorder()
+	public.ServeHTTP(last, httptest.NewRequest("GET", "/missing", nil))
+	if last.Code != http.StatusNotFound {
+		t.Fatalf("authenticated checks consumed the shared quota: %d", last.Code)
+	}
+	checkAuthenticated("/auth_request", "/static/app.css")
+	limited := httptest.NewRecorder()
+	public.ServeHTTP(limited, httptest.NewRequest("GET", "/missing", nil))
+	if limited.Code != http.StatusTooManyRequests {
+		t.Fatalf("public API no longer limited: %d", limited.Code)
+	}
+
+	if _, err := a.Q.CreateForwardAuthSession(ctx, db.CreateForwardAuthSessionParams{ClientID: c.ID, UserID: u.ID, SessionID: s.ID, TokenHash: security.Hash("expired-app"), Origin: "https://app.example.com", ExpiresAt: time.Now().Add(-time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	for _, token := range []string{"", "invalid-app", "expired-app"} {
+		r := forwardRequest("/auth_request", "/private")
+		if token != "" {
+			r.AddCookie(&http.Cookie{Name: forwardCookie(c.ID, "https://app.example.com"), Value: token})
+		}
+		w := httptest.NewRecorder()
+		forward.ServeHTTP(w, r)
+		if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" || w.Header().Get("Location") != "" || len(w.Result().Cookies()) != 0 {
+			t.Fatalf("unauthenticated check bypassed quota: %q %d", token, w.Code)
+		}
+	}
+	if _, err := a.Pool.Exec(ctx, "UPDATE users SET disabled=true WHERE id=$1", u.ID); err != nil {
+		t.Fatal(err)
+	}
+	r := forwardRequest("/auth_request", "/private")
+	r.AddCookie(&http.Cookie{Name: forwardCookie(c.ID, "https://app.example.com"), Value: "authenticated-app"})
+	w := httptest.NewRecorder()
+	forward.ServeHTTP(w, r)
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("X-Guard-User-Id") != "" {
+		t.Fatalf("revoked identity bypassed unauthenticated quota: %d", w.Code)
+	}
+	var flows int
+	if err := a.Pool.QueryRow(ctx, "SELECT count(*) FROM forward_auth_requests").Scan(&flows); err != nil || flows != 0 {
+		t.Fatalf("limited checks allocated login flows: %d %v", flows, err)
+	}
+}
+
+func TestForwardUnauthenticatedCallbacksAreLimited(t *testing.T) {
+	a := &App{}
+	h := a.Handler()
+	for range 60 {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/missing", nil))
+	}
+	r := forwardRequest(forwardCallback, forwardCallback+"?state=invalid")
+	w := httptest.NewRecorder()
+	a.ForwardHandler().ServeHTTP(w, r)
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+		t.Fatalf("unauthenticated callback bypassed quota: %d", w.Code)
+	}
+}
 
 func TestForwardOriginalRejectsAmbiguousHeaders(t *testing.T) {
 	r := httptest.NewRequest("GET", "/auth_request", nil)

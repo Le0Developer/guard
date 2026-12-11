@@ -28,6 +28,7 @@ var errUpstreamJWTInvalid = errors.New("invalid upstream JWT")
 var errUpstreamJWKSUnavailable = errors.New("upstream keys unavailable")
 
 const upstreamJWKSTTL = 24 * time.Hour
+const upstreamJWTClockSkewSeconds = 60
 
 type upstreamJWTPurpose uint8
 
@@ -226,13 +227,19 @@ func (a *App) verifyUpstreamJWT(ctx context.Context, p db.UpstreamProvider, raw 
 		return invalid()
 	}
 	now := time.Now().Unix()
-	if out.IssuedAt <= 0 || out.IssuedAt > now+60 || out.ExpiresAt <= now || out.ExpiresAt < out.IssuedAt {
+	if out.IssuedAt <= 0 || out.IssuedAt > now+upstreamJWTClockSkewSeconds || out.ExpiresAt <= now || out.ExpiresAt < out.IssuedAt {
 		return invalid()
+	}
+	if raw, exists := c["nbf"]; exists {
+		var notBefore *int64
+		if json.Unmarshal(raw, &notBefore) != nil || notBefore == nil || *notBefore > now+upstreamJWTClockSkewSeconds {
+			return invalid()
+		}
 	}
 	switch purpose {
 	case upstreamIDToken:
 		if raw, exists := c["auth_time"]; exists {
-			if json.Unmarshal(raw, &out.AuthTime) != nil || out.AuthTime <= 0 || out.AuthTime > now+60 || out.AuthTime > out.IssuedAt+60 {
+			if json.Unmarshal(raw, &out.AuthTime) != nil || out.AuthTime <= 0 || out.AuthTime > now+upstreamJWTClockSkewSeconds || out.AuthTime > out.IssuedAt+upstreamJWTClockSkewSeconds {
 				return invalid()
 			}
 		}

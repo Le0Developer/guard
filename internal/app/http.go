@@ -112,6 +112,9 @@ func (a *App) middleware(next http.Handler) http.Handler {
 		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Cache-Control", "no-store")
+		if !publicStaticRequest(r) && !a.admitRequest(w, r) {
+			return
+		}
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		session := cookieValue(r, "session")
 		mac := hmac.New(sha256.New, []byte(a.secret))

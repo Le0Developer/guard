@@ -323,13 +323,21 @@ func (a *App) forwardVerify(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	failUnauthenticated := func(status int, message string) {
+		if a.admitRequest(w, r) {
+			a.fail(w, r, status, message)
+		}
+	}
 	origin, original, err := forwardOriginal(r)
 	if err != nil {
-		a.fail(w, r, 400, err.Error())
+		failUnauthenticated(400, err.Error())
 		return
 	}
 	u, _ := url.Parse(original)
 	if u.Path == forwardCallback {
+		if !a.admitRequest(w, r) {
+			return
+		}
 		fields, err := url.ParseQuery(u.RawQuery)
 		if err != nil {
 			a.fail(w, r, 400, "Invalid callback query.")
@@ -371,12 +379,12 @@ func (a *App) forwardVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == forwardCallback {
-		a.fail(w, r, 400, "The original callback URL is missing.")
+		failUnauthenticated(400, "The original callback URL is missing.")
 		return
 	}
 	c, err := a.forwardClient(r.Context(), origin)
 	if err != nil {
-		a.fail(w, r, 403, "No unique ForwardAuth client allows this application.")
+		failUnauthenticated(403, "No unique ForwardAuth client allows this application.")
 		return
 	}
 	raw := cookieValue(r, forwardCookie(c.ID, origin))
@@ -416,6 +424,10 @@ func (a *App) forwardVerify(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+	}
+	// Valid session checks return above without spending the unauthenticated budget.
+	if !a.admitRequest(w, r) {
+		return
 	}
 	state, browser, authorize, err := a.forwardStart(r.Context(), c, original)
 	if err != nil {

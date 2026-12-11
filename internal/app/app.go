@@ -40,6 +40,7 @@ type App struct {
 	rateMu        sync.Mutex
 	rates         map[string]rateBucket
 	workers       chan struct{}
+	requests      requestLimiter
 }
 type rateBucket struct {
 	Tokens  float64
@@ -56,6 +57,21 @@ func New(pool *pgxpool.Pool, c Config) (*App, error) {
 	a := &App{Pool: pool, Q: db.New(pool), Config: c, HTTP: &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error { return http.ErrUseLastResponse }}, rates: map[string]rateBucket{}, workers: make(chan struct{}, 4)}
 	return a, a.initialize()
 }
+
+func (a *App) passwordWork(ctx context.Context, work func()) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	select {
+	case a.workers <- struct{}{}:
+	case <-ctx.Done():
+		return false
+	}
+	defer func() { <-a.workers }()
+	work()
+	return true
+}
+
 func (a *App) user(r *http.Request) (*identity, bool) {
 	v, ok := r.Context().Value(identityKey{}).(*identity)
 	return v, ok && v != nil

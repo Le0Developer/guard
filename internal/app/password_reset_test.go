@@ -14,6 +14,28 @@ import (
 	"github.com/le0developer/guard/internal/security"
 )
 
+func TestPasswordResetWaitsForSharedPasswordWorker(t *testing.T) {
+	hash, err := security.HashPassword("current-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{workers: make(chan struct{}, 1)}
+	a.workers <- struct{}{}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	r := httptest.NewRequest("POST", "/password-reset", nil)
+	r.PostForm = url.Values{"password": {"current-password"}, "confirm_password": {"current-password"}}
+	r = r.WithContext(context.WithValue(ctx, identityKey{}, &identity{User: db.User{Password: hash, ForcePasswordReset: true}}))
+	w := httptest.NewRecorder()
+	a.passwordReset(w, r)
+	if w.Body.Len() != 0 || w.Code != http.StatusOK {
+		t.Fatalf("canceled reset performed password work: %d %s", w.Code, w.Body.String())
+	}
+	if len(a.workers) != 1 {
+		t.Fatal("reset released another request's password worker")
+	}
+}
+
 func TestBootstrapRequiresPasswordReset(t *testing.T) {
 	a := testApp(t)
 	ctx := context.Background()

@@ -215,13 +215,12 @@ func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	if err == nil && !user.Disabled && user.DeletedAt == nil && user.Password != "" {
 		hash = user.Password
 	}
-	select {
-	case a.workers <- struct{}{}:
-	case <-r.Context().Done():
+	accepted := false
+	if !a.passwordWork(r.Context(), func() {
+		accepted = security.VerifyPassword(r.PostForm.Get("password"), hash)
+	}) {
 		return
 	}
-	accepted := security.VerifyPassword(r.PostForm.Get("password"), hash)
-	<-a.workers
 	if !accepted || err != nil || user.Disabled || user.DeletedAt != nil || user.Password == "" {
 		if err == nil {
 			if err = a.audit(r.Context(), a.Q, user.ID, "LoginFailed", map[string]string{"ip": a.requestIP(r)}); err != nil {

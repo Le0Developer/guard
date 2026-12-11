@@ -49,8 +49,6 @@ func (a *App) passwordReset(w http.ResponseWriter, r *http.Request) {
 		message = "Passwords must be between 8 and 72 bytes."
 	case password != r.PostForm.Get("confirm_password"):
 		message = "The passwords do not match."
-	case v.User.Password != "" && security.VerifyPassword(password, v.User.Password):
-		message = "Choose a password different from your current password."
 	}
 	if message != "" {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -58,7 +56,23 @@ func (a *App) passwordReset(w http.ResponseWriter, r *http.Request) {
 		render(message)
 		return
 	}
-	hash, err := security.HashPassword(password)
+	var hash string
+	var err error
+	unchanged := false
+	if !a.passwordWork(r.Context(), func() {
+		unchanged = v.User.Password != "" && security.VerifyPassword(password, v.User.Password)
+		if !unchanged {
+			hash, err = security.HashPassword(password)
+		}
+	}) {
+		return
+	}
+	if unchanged {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusBadRequest)
+		render("Choose a password different from your current password.")
+		return
+	}
 	if err != nil {
 		a.serverError(w, r, err)
 		return

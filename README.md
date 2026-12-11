@@ -60,6 +60,9 @@ administrator under `/admin/users` and enroll MFA
 at `/security`. Sign in with the new administrator, then disable the initial
 `system` account at `/admin/users/0`.
 
+Each account can register up to five TOTP authenticator apps. Remove an existing
+app before enrolling another when the account reaches that limit.
+
 Administrators can enable **Force password reset on next login** when creating or
 editing a user, or when resetting their password. The requirement applies after
 MFA for both password and external provider sign-ins, including accounts without
@@ -113,6 +116,15 @@ Set `AUDIT_TRUSTED_PROXIES` to the proxy peer addresses Guard actually receives.
 With Docker port publishing, this may be the Docker gateway address.
 Configure the proxy to overwrite `X-Real-IP` and overwrite or safely append to
 `X-Forwarded-For`.
+
+Guard allows 60 dynamic public requests and unauthenticated ForwardAuth requests
+per rolling ten seconds per client IP, sharing one budget. ForwardAuth checks
+with a valid session do not consume this budget and continue to work when it is
+exhausted. Login-flow creation and callback attempts remain limited. Requests
+over the limit receive HTTP 429 with `Retry-After`. Public static assets and the
+branding icon are exempt. Each Guard process maintains its own limit; password
+sign-in also keeps its stricter existing throttle. Configure trusted proxies so
+clients receive separate limits based on their actual IP addresses.
 
 ## Upstream login
 

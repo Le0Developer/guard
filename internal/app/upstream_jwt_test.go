@@ -60,6 +60,9 @@ func TestUpstreamJWTBoundaries(t *testing.T) {
 	for name, value := range map[string]any{"null auth_time": nil, "string auth_time": "123", "fractional auth_time": 1.5, "negative auth_time": -1, "future auth_time": time.Now().Unix() + 120} {
 		cases[name] = func(c map[string]any) { c["auth_time"] = value }
 	}
+	for name, value := range map[string]any{"null nbf": nil, "string nbf": "123", "fractional nbf": 1.5, "boolean nbf": false, "overflow nbf": json.Number("9223372036854775808"), "future nbf": time.Now().Unix() + 120} {
+		cases[name] = func(c map[string]any) { c["nbf"] = value }
+	}
 	for _, field := range []string{"sub", "sid", "jti"} {
 		cases["empty "+field] = func(c map[string]any) { c[field] = "" }
 	}
@@ -69,6 +72,15 @@ func TestUpstreamJWTBoundaries(t *testing.T) {
 			modify(c)
 			if _, e := a.verifyUpstreamJWT(context.Background(), p, sign(header, c), upstreamIDToken, "nonce"); !errors.Is(e, errUpstreamJWTInvalid) {
 				t.Fatalf("got %v", e)
+			}
+		})
+	}
+	for name, value := range map[string]int64{"past": time.Now().Unix() - 60, "within clock tolerance": time.Now().Unix() + 30, "epoch": 0} {
+		t.Run("valid nbf "+name, func(t *testing.T) {
+			c := claims()
+			c["nbf"] = value
+			if _, e := a.verifyUpstreamJWT(context.Background(), p, sign(header, c), upstreamIDToken, "nonce"); e != nil {
+				t.Fatalf("valid not-before rejected: %v", e)
 			}
 		})
 	}
@@ -84,6 +96,13 @@ func TestUpstreamJWTBoundaries(t *testing.T) {
 	if _, e := a.verifyUpstreamJWT(context.Background(), p, sign(`{"alg":"ES256","typ":"logout+jwt"}`, logout), upstreamLogoutToken, ""); e != nil {
 		t.Fatal(e)
 	}
+	for _, value := range []any{nil, "123", time.Now().Unix() + 120} {
+		logout["nbf"] = value
+		if _, e := a.verifyUpstreamJWT(context.Background(), p, sign(header, logout), upstreamLogoutToken, ""); !errors.Is(e, errUpstreamJWTInvalid) {
+			t.Fatalf("logout not-before accepted: %v", e)
+		}
+	}
+	delete(logout, "nbf")
 	logout["sid"] = ""
 	if _, e := a.verifyUpstreamJWT(context.Background(), p, sign(header, logout), upstreamLogoutToken, ""); !errors.Is(e, errUpstreamJWTInvalid) {
 		t.Fatalf("empty logout sid: %v", e)

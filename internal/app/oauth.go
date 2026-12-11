@@ -25,6 +25,7 @@ import (
 )
 
 var oauthInvalid = errors.New("invalid_grant")
+var oauthPolicyChanged = errors.New("authorization policy changed")
 
 type oauthTraceKey struct{}
 type oauthTrace struct {
@@ -364,9 +365,23 @@ func (a *App) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 			return e
 		}
 		if locked.Disabled || locked.DeletedAt != nil || locked.ClientType != "Oidc" {
-			return oauthInvalid
+			return oauthPolicyChanged
 		}
 		c = locked
+		if c.RequirePkce && !f.Has("code_challenge") {
+			return oauthPolicyChanged
+		}
+		redirects, e := q.ClientRedirectsByClientId(r.Context(), c.ID)
+		if e != nil {
+			return e
+		}
+		registered := false
+		for _, current := range redirects {
+			registered = registered || current.RedirectUri == redirect
+		}
+		if !registered {
+			return oauthPolicyChanged
+		}
 		fresh, e := a.sessionByID(r.Context(), q, v.Session.ID)
 		if e != nil {
 			return e
@@ -387,6 +402,11 @@ func (a *App) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 		}
 		return a.audit(r.Context(), q, v.User.ID, "OAuthAuthorization", map[string]any{"client_id": c.ID})
 	})
+	if errors.Is(e, oauthPolicyChanged) {
+		// The callback may have been removed; do not send even an error there.
+		oauthError(w, "invalid_request")
+		return
+	}
 	if errors.Is(e, oauthInvalid) {
 		failure("access_denied")
 		return

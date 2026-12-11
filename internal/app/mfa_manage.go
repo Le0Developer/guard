@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base32"
 	"encoding/hex"
@@ -15,6 +16,20 @@ import (
 	"strings"
 	"time"
 )
+
+const maxTOTPAuthenticators = 5
+
+// The caller holds the target account lock through enrollment or confirmation.
+func checkTOTPEnrollmentLimit(ctx context.Context, q *db.Queries, user ids.UserID) error {
+	factors, err := q.TotpAuthenticatorsByUserId(ctx, user)
+	if err != nil {
+		return err
+	}
+	if len(factors) >= maxTOTPAuthenticators {
+		return errors.New("You can register at most five authenticator apps. Remove one before adding another.")
+	}
+	return nil
+}
 
 func (a *App) mfaManage(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.requireUser(w, r); !ok {
@@ -42,6 +57,9 @@ func (a *App) mfaManage(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 		switch {
 		case strings.HasSuffix(path, "/totp"):
+			if e = checkTOTPEnrollmentLimit(ctx, q, c.Target.ID); e != nil {
+				return e
+			}
 			name, e := mfaName(r.FormValue("name"))
 			if e != nil {
 				return e
@@ -73,6 +91,9 @@ func (a *App) mfaManage(w http.ResponseWriter, r *http.Request) {
 			}
 			if !c.bound(ticket) {
 				return errMFA
+			}
+			if e = checkTOTPEnrollmentLimit(ctx, q, u.ID); e != nil {
+				return e
 			}
 			var s mfaState
 			if e = json.Unmarshal(ticket.State, &s); e != nil {
