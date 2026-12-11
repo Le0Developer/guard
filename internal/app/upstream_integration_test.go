@@ -28,6 +28,7 @@ type upstreamFixture struct {
 	server          *httptest.Server
 	nonce           atomic.Value
 	userinfoSubject atomic.Value
+	profileNames    atomic.Value
 	authTime        atomic.Value
 	issuedAt        int64
 }
@@ -71,7 +72,13 @@ func newUpstreamFixture(t *testing.T) *upstreamFixture {
 			id := upstreamSigned(t, f.key, "JWT", claims)
 			json.NewEncoder(w).Encode(map[string]string{"access_token": "upstream-access", "id_token": id})
 		case "/userinfo":
-			json.NewEncoder(w).Encode(map[string]any{"sub": f.userinfoSubject.Load().(string), "email": "alice@example.com", "email_verified": true})
+			profile := map[string]any{"sub": f.userinfoSubject.Load().(string), "email": "alice@example.com", "email_verified": true}
+			if names := f.profileNames.Load(); names != nil {
+				for key, value := range names.(map[string]string) {
+					profile[key] = value
+				}
+			}
+			json.NewEncoder(w).Encode(profile)
 		default:
 			http.NotFound(w, r)
 		}
@@ -485,6 +492,51 @@ func TestUpstreamAutoCreateAccounts(t *testing.T) {
 				}
 			} else if u.ID != f.user.ID {
 				t.Fatal("existing account replaced")
+			}
+		})
+	}
+}
+
+func TestUpstreamAccountUsername(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		fields map[string]string
+		taken  string
+		want   string
+	}{
+		{"preferred", map[string]string{"preferred_username": "alice", "username": "other", "name": "Alice Example"}, "", "alice"},
+		{"username", map[string]string{"username": "alice", "name": "Alice Example"}, "", "alice"},
+		{"name", map[string]string{"name": "Alice Example"}, "", "Alice Example"},
+		{"email", nil, "", "alice@example.com"},
+		{"taken-preferred", map[string]string{"preferred_username": "taken", "username": "alice"}, "taken", "alice"},
+		{"taken-email", nil, "alice@example.com", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newUpstreamFixture(t)
+			ctx := context.Background()
+			f.profileNames.Store(tc.fields)
+			if _, err := f.a.Pool.Exec(ctx, "UPDATE upstream_providers SET auto_create_accounts=true WHERE id=$1", f.p.ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.a.Pool.Exec(ctx, "UPDATE users SET email='other@example.com' WHERE id=$1", f.user.ID); err != nil {
+				t.Fatal(err)
+			}
+			if tc.taken != "" {
+				if _, err := f.a.Q.CreateUser(ctx, db.CreateUserParams{Username: tc.taken, Role: "User", WebauthnUserID: []byte(security.Token())}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.login(t)
+			users, err := f.a.Q.UsersByEmail(ctx, "alice@example.com")
+			if err != nil || len(users) != 1 {
+				t.Fatalf("users=%v err=%v", users, err)
+			}
+			got := users[0].Username
+			if tc.want != "" && got != tc.want {
+				t.Fatalf("username=%q want=%q", got, tc.want)
+			}
+			if tc.want == "" && !strings.HasPrefix(got, "upstream-") {
+				t.Fatalf("expected generated fallback, got %q", got)
 			}
 		})
 	}

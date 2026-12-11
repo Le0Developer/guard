@@ -136,8 +136,9 @@ func profileField(raw json.RawMessage, path string) json.RawMessage {
 }
 
 type upstreamProfile struct {
-	Subject, Email string
-	Verified       bool
+	Subject, Email                    string
+	PreferredUsername, Username, Name string
+	Verified                          bool
 }
 
 func parseOAuth2Profile(raw []byte, p db.UpstreamProvider) (upstreamProfile, error) {
@@ -158,5 +159,14 @@ func parseOAuth2Profile(raw []byte, p db.UpstreamProvider) (upstreamProfile, err
 	if json.Unmarshal(profileField(document, p.EmailField), &profile.Email) != nil || json.Unmarshal(profileField(document, p.EmailVerifiedField), &profile.Verified) != nil || !profile.Verified || profile.Subject == "" || len(profile.Subject) > 255 || !validEmail(profile.Email) {
 		return upstreamProfile{}, invalid
 	}
+	profile.PreferredUsername, profile.Username, profile.Name = upstreamUsernames(document)
 	return profile, nil
+}
+
+func upstreamUsernames(raw []byte) (preferred, username, name string) {
+	// Optional profile fields must not invalidate an otherwise verified identity.
+	_ = json.Unmarshal(profileField(raw, "preferred_username"), &preferred)
+	_ = json.Unmarshal(profileField(raw, "username"), &username)
+	_ = json.Unmarshal(profileField(raw, "name"), &name)
+	return
 }

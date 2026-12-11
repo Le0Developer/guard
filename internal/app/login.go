@@ -482,13 +482,14 @@ func (a *App) upstreamCallback(w http.ResponseWriter, r *http.Request) {
 		}
 		valid = strictJSON(body, &oidc) == nil && oidc.Subject == identityClaims.Subject && oidc.Verified && validEmail(oidc.Email)
 		claims = upstreamProfile{Subject: oidc.Subject, Email: oidc.Email, Verified: oidc.Verified}
+		claims.PreferredUsername, claims.Username, claims.Name = upstreamUsernames(body)
 	}
 	if !valid {
 		a.fail(w, r, 403, "The upstream provider must return matching identity and verified email.")
 		return
 	}
 
-	user, err := a.saveUpstreamBinding(r.Context(), p, claims.Email, login, identityClaims)
+	user, err := a.saveUpstreamBinding(r.Context(), p, claims, login, identityClaims)
 	if err != nil {
 		if errors.Is(err, errUpstreamAccount) {
 			a.fail(w, r, 403, "No unique active account matches the upstream email address.")

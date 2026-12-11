@@ -543,3 +543,6 @@ INSERT INTO event_report_rates (client_id, window_start, count) VALUES (sqlc.arg
 
 -- name: UpdateEventReportRate :one
 UPDATE event_report_rates SET window_start = sqlc.arg(window_start), count = sqlc.arg(count) WHERE client_id = sqlc.arg(client_id) RETURNING *;
+
+-- name: TryCreateUpstreamUser :one
+INSERT INTO users (username, email, force_password_reset, password, role, disabled, mfa_revision, mfa_failures, mfa_window, webauthn_user_id, deleted_at) VALUES (sqlc.arg(username), sqlc.arg(email), sqlc.arg(force_password_reset), sqlc.arg(password), sqlc.arg(role), sqlc.arg(disabled), sqlc.arg(mfa_revision), sqlc.arg(mfa_failures), sqlc.narg(mfa_window), sqlc.arg(webauthn_user_id), sqlc.narg(deleted_at)) ON CONFLICT (username) DO NOTHING RETURNING *;

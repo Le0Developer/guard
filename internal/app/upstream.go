@@ -76,7 +76,8 @@ func lockUpstreamPending(ctx context.Context, q *db.Queries, login db.LoginSessi
 	}
 	return &b, nil
 }
-func (a *App) saveUpstreamBinding(ctx context.Context, p db.UpstreamProvider, email string, login db.LoginSession, c upstreamClaims) (db.User, error) {
+func (a *App) saveUpstreamBinding(ctx context.Context, p db.UpstreamProvider, profile upstreamProfile, login db.LoginSession, c upstreamClaims) (db.User, error) {
+	email := profile.Email
 	var user db.User
 	err := transaction(ctx, a.Pool, func(q *db.Queries) error {
 		current, err := q.LockUpstreamProvider(ctx, p.ID)
@@ -114,7 +115,21 @@ func (a *App) saveUpstreamBinding(ctx context.Context, p db.UpstreamProvider, em
 		case len(users) == 1 && !users[0].Disabled && users[0].DeletedAt == nil && strings.EqualFold(users[0].Email, email):
 			user = users[0]
 		case len(users) == 0 && current.AutoCreateAccounts:
-			user, err = q.CreateUser(ctx, db.CreateUserParams{Username: "upstream-" + security.Token(), Email: email, Role: "User", WebauthnUserID: []byte(security.Token())})
+			candidates := []string{profile.PreferredUsername, profile.Username, profile.Name, email}
+			for {
+				username := "upstream-" + security.Token()
+				if len(candidates) > 0 {
+					username, candidates = strings.TrimSpace(candidates[0]), candidates[1:]
+					if username == "" || len(username) > 128 || strings.ContainsAny(username, "\r\n\t\x00") {
+						continue
+					}
+				}
+				user, err = q.TryCreateUpstreamUser(ctx, db.TryCreateUpstreamUserParams{Username: username, Email: email, Role: "User", WebauthnUserID: []byte(security.Token())})
+				if notFound(err) {
+					continue
+				}
+				break
+			}
 			if err != nil {
 				return err
 			}

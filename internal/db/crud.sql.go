@@ -4004,6 +4004,58 @@ func (q *Queries) TotpAuthenticatorsByUserId(ctx context.Context, userID ids.Use
 	return items, nil
 }
 
+const tryCreateUpstreamUser = `-- name: TryCreateUpstreamUser :one
+INSERT INTO users (username, email, force_password_reset, password, role, disabled, mfa_revision, mfa_failures, mfa_window, webauthn_user_id, deleted_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (username) DO NOTHING RETURNING id, username, email, password, role, disabled, mfa_revision, mfa_failures, mfa_window, webauthn_user_id, created_at, updated_at, deleted_at, force_password_reset
+`
+
+type TryCreateUpstreamUserParams struct {
+	Username           string     `json:"username"`
+	Email              string     `json:"email"`
+	ForcePasswordReset bool       `json:"force_password_reset"`
+	Password           string     `json:"password"`
+	Role               string     `json:"role"`
+	Disabled           bool       `json:"disabled"`
+	MfaRevision        int64      `json:"mfa_revision"`
+	MfaFailures        int32      `json:"mfa_failures"`
+	MfaWindow          *time.Time `json:"mfa_window"`
+	WebauthnUserID     []byte     `json:"webauthn_user_id"`
+	DeletedAt          *time.Time `json:"deleted_at"`
+}
+
+func (q *Queries) TryCreateUpstreamUser(ctx context.Context, arg TryCreateUpstreamUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, tryCreateUpstreamUser,
+		arg.Username,
+		arg.Email,
+		arg.ForcePasswordReset,
+		arg.Password,
+		arg.Role,
+		arg.Disabled,
+		arg.MfaRevision,
+		arg.MfaFailures,
+		arg.MfaWindow,
+		arg.WebauthnUserID,
+		arg.DeletedAt,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Email,
+		&i.Password,
+		&i.Role,
+		&i.Disabled,
+		&i.MfaRevision,
+		&i.MfaFailures,
+		&i.MfaWindow,
+		&i.WebauthnUserID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.ForcePasswordReset,
+	)
+	return i, err
+}
+
 const updateAccessLog = `-- name: UpdateAccessLog :one
 UPDATE access_logs SET event_id = $1, dedupe_key = $2, client_id = $3, user_id = $4, session_id = $5, source = $6, data = $7 WHERE id = $8 RETURNING id, event_id, dedupe_key, client_id, user_id, session_id, source, data, created_at
 `

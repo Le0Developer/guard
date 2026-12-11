@@ -133,6 +133,8 @@ their verified upstream addresses. Keep each email unique among active accounts.
 Alternatively, enable **Automatically create missing accounts** on a provider to
 create regular users without passwords on first verified sign-in. This option is
 off by default; disabled or deleted accounts are never recreated by sign-in.
+New usernames use `preferred_username`, `username`, real name (`name`), then email,
+skipping empty, invalid, or taken values before generating a fallback.
 
 Open **Administration > Login providers** at `/admin/providers`. Add the provider's
 name, client ID and client secret, then choose a setup mode:
