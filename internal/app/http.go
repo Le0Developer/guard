@@ -104,6 +104,18 @@ func (a *App) allowLogin(ip string) int {
 	a.rates[ip] = b
 	return wait
 }
+
+func (a *App) refundLogin(ip string) {
+	a.rateMu.Lock()
+	defer a.rateMu.Unlock()
+	if b, ok := a.rates[ip]; ok {
+		now := time.Now()
+		b.Tokens = math.Min(5, b.Tokens+now.Sub(b.Updated).Minutes()+1)
+		b.Updated = now
+		a.rates[ip] = b
+	}
+}
+
 func (a *App) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// SAML responses replace this policy to authorize their nonce and ACS origin.

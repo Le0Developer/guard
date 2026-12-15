@@ -196,7 +196,8 @@ func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, 404, "Unknown login method.")
 		return
 	}
-	if retry := a.allowLogin(a.requestIP(r)); retry > 0 {
+	ip := a.requestIP(r)
+	if retry := a.allowLogin(ip); retry > 0 {
 		w.Header().Set("Retry-After", fmt.Sprint(retry))
 		a.fail(w, r, 429, "Too many login attempts. Try again later.")
 		return
@@ -227,7 +228,7 @@ func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if !accepted || err != nil || user.Disabled || user.DeletedAt != nil || user.Password == "" {
 		if err == nil {
-			if err = a.audit(r.Context(), a.Q, user.ID, "LoginFailed", map[string]string{"ip": a.requestIP(r)}); err != nil {
+			if err = a.audit(r.Context(), a.Q, user.ID, "LoginFailed", map[string]string{"ip": ip}); err != nil {
 				slog.Error("login failure audit", "error", err)
 			}
 		}
@@ -237,7 +238,9 @@ func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if err = a.afterPrimary(w, r, user, login); err != nil {
 		a.serverError(w, r, err)
+		return
 	}
+	a.refundLogin(ip)
 }
 func (a *App) afterPrimary(w http.ResponseWriter, r *http.Request, user db.User, login db.LoginSession) error {
 	totp, err := a.Q.TotpAuthenticatorsByUserId(r.Context(), user.ID)

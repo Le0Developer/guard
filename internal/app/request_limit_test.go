@@ -13,6 +13,26 @@ import (
 	"time"
 )
 
+func TestPasswordLoginRefundRestoresOneAttempt(t *testing.T) {
+	a := &App{}
+	ip := "192.0.2.1"
+	for i := 0; i < 5; i++ {
+		if wait := a.allowLogin(ip); wait != 0 {
+			t.Fatalf("attempt %d rejected with retry after %d seconds", i+1, wait)
+		}
+	}
+	if a.allowLogin(ip) == 0 {
+		t.Fatal("exhausted bucket allowed an attempt")
+	}
+	a.refundLogin(ip)
+	if a.allowLogin(ip) != 0 {
+		t.Fatal("refunded attempt was rejected")
+	}
+	if a.allowLogin(ip) == 0 {
+		t.Fatal("refund restored more than one attempt")
+	}
+}
+
 func TestRequestLimitSharesRoutesAndListeners(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := &App{}

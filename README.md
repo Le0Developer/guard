@@ -137,7 +137,9 @@ with a valid session do not consume this budget and continue to work when it is
 exhausted. Login-flow creation and callback attempts remain limited. Requests
 over the limit receive HTTP 429 with `Retry-After`. Public static assets and the
 branding icon are exempt. Each Guard process maintains its own limit; password
-sign-in also keeps its stricter existing throttle. Configure trusted proxies so
+sign-in also reserves a token from a stricter per-IP bucket before verifying the
+password. Guard refunds that token when it creates a session or starts MFA after
+verifying the password. Configure trusted proxies so
 clients receive separate limits based on their actual IP addresses.
 
 ## Upstream login
