@@ -42,3 +42,9 @@
     </dl>
   </section>
 </div>
+{{range .Data.Honeypots}}
+  <form method="post" action="{{.Path}}" hidden inert>
+    <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+    <button type="submit">{{.Label}}</button>
+  </form>
+{{end}}

@@ -25,6 +25,7 @@ type Config struct {
 	BrandName, BrandIconFile                                                 string
 	Domain, DatabaseURL, ListenAddr, ForwardAuthListenAddr, MFAEncryptionKey string
 	PasswordDisabled                                                         bool
+	Honeypots                                                                bool
 	TrustedProxies                                                           []string
 	ExportURL, ExportToken                                                   string
 	ReportLimit                                                              int32

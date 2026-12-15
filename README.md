@@ -83,12 +83,25 @@ binary directly. Restart Guard after changing them.
 | `FORWARDAUTH_LISTEN_ADDR` | `127.0.0.1:4445`; Compose uses `0.0.0.0:4445` inside the container |
 | `MFA_ENCRYPTION_KEY` | 32 random bytes encoded as unpadded base64url; required for TOTP and SCIM credentials |
 | `PASSWORD_DISABLED` | `false`; keep password login enabled until upstream login works |
+| `HONEYPOTS` | `false`; enable account suspension on authenticated decoy submissions |
 | `BRAND_NAME` | `Guard` |
 | `BRAND_ICON_FILE` | Optional local PNG, JPEG, GIF, SVG, ICO, or WebP file |
 | `TRUSTED_PROXIES` | Comma-separated proxy IP addresses/CIDRs; none trusted by default |
 | `ACCESS_LOG_EXPORT_URL` | Optional HTTPS collector endpoint |
 | `ACCESS_LOG_EXPORT_TOKEN` | Optional collector bearer credential |
 | `AUDIT_EVENT_REPORTS_PER_MINUTE` | `600` per client |
+
+### Account honeypots
+
+Set `HONEYPOTS=true` to add hidden decoy forms to the signed-in account page
+for regular users. Submitting a decoy with a valid session and CSRF token
+immediately disables that account, revokes its Guard sessions, and records
+`HoneypotAccountSuspended` in the audit log. Administrators can re-enable the
+account from the user settings. Administrator accounts are exempt.
+
+The decoys detect automation that submits hidden forms, including AI agents
+that act on raw page markup. A hit identifies the account that submitted the
+form. It cannot identify what software made the request.
 
 ### Branding
 

@@ -188,6 +188,11 @@ func (a *App) Handler() http.Handler {
 	a.registerAdmin(mux)
 	a.registerUpstreamAdmin(mux)
 	mux.HandleFunc("POST /oauth2/event", a.eventReport)
+	if a.Config.Honeypots {
+		for _, decoy := range accountHoneypots {
+			mux.HandleFunc("POST "+decoy.Path, a.suspendHoneypotAccount)
+		}
+	}
 	return a.middleware(mux)
 }
 func (a *App) home(w http.ResponseWriter, r *http.Request) {
@@ -204,5 +209,9 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
-	a.page(w, r, "My account", homeTemplate, map[string]any{"Account": v.User, "Apps": apps})
+	data := map[string]any{"Account": v.User, "Apps": apps}
+	if a.Config.Honeypots && v.User.Role == "User" {
+		data["Honeypots"] = accountHoneypots
+	}
+	a.page(w, r, "My account", homeTemplate, data)
 }

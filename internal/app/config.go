@@ -65,6 +65,12 @@ func configFromEnv(get func(string) string) (Config, error) {
 		}
 		c.PasswordDisabled = s == "true"
 	}
+	if s := get("HONEYPOTS"); s != "" {
+		if s != "true" && s != "false" {
+			return c, errors.New("HONEYPOTS must be true or false")
+		}
+		c.Honeypots = s == "true"
+	}
 	if c.MFAEncryptionKey != "" {
 		b, err := base64.RawURLEncoding.DecodeString(c.MFAEncryptionKey)
 		if err != nil || len(b) != 32 {
