@@ -15,7 +15,7 @@ Edit `guard.env`:
 - Set `DOMAIN` to Guard's public HTTPS origin, such as `https://auth.example.com`.
 - Set `MFA_ENCRYPTION_KEY` to the generated key. Keep this key through restarts
   and include it in database backups.
-- Set `AUDIT_TRUSTED_PROXIES` to the addresses or CIDRs of the proxies connecting
+- Set `TRUSTED_PROXIES` to the addresses or CIDRs of the proxies connecting
   to Guard.
 
 Start Guard and read the initial administrator password:
@@ -85,7 +85,7 @@ binary directly. Restart Guard after changing them.
 | `PASSWORD_DISABLED` | `false`; keep password login enabled until upstream login works |
 | `BRAND_NAME` | `Guard` |
 | `BRAND_ICON_FILE` | Optional local PNG, JPEG, GIF, SVG, ICO, or WebP file |
-| `AUDIT_TRUSTED_PROXIES` | Comma-separated proxy IP addresses/CIDRs; none trusted by default |
+| `TRUSTED_PROXIES` | Comma-separated proxy IP addresses/CIDRs; none trusted by default |
 | `ACCESS_LOG_EXPORT_URL` | Optional HTTPS collector endpoint |
 | `ACCESS_LOG_EXPORT_TOKEN` | Optional collector bearer credential |
 | `AUDIT_EVENT_REPORTS_PER_MINUTE` | `600` per client |
@@ -112,7 +112,8 @@ Make the file readable by UID/GID `65532:65532` and restart Guard.
 
 ### Reverse proxy
 
-Set `AUDIT_TRUSTED_PROXIES` to the proxy peer addresses Guard actually receives.
+Set `TRUSTED_PROXIES` to the proxy peer addresses Guard actually receives.
+Guard uses this setting for audit logs and rate limiting.
 With Docker port publishing, this may be the Docker gateway address.
 Configure the proxy to overwrite `X-Real-IP` and overwrite or safely append to
 `X-Forwarded-For`.

@@ -84,7 +84,7 @@ func configFromEnv(get func(string) string) (Config, error) {
 		}
 		c.ReportLimit = int32(n)
 	}
-	for _, s := range strings.Split(get("AUDIT_TRUSTED_PROXIES"), ",") {
+	for _, s := range strings.Split(get("TRUSTED_PROXIES"), ",") {
 		s = strings.TrimSpace(s)
 		if s == "" {
 			continue
