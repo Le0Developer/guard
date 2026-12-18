@@ -1,11 +1,20 @@
 package app
 
 import (
+	_ "embed"
 	"net/http"
 	"time"
 
 	"github.com/le0developer/guard/internal/db"
 )
+
+//go:embed honeypots/README.md
+var honeypotReadme string
+
+func (a *App) readmeHoneypot(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+	_, _ = w.Write([]byte(honeypotReadme))
+}
 
 var accountHoneypots = [...]struct{ Path, Label string }{
 	{"/account/api-keys/export-all", "Export all API keys"},

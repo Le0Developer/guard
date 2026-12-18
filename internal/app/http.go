@@ -201,6 +201,8 @@ func (a *App) Handler() http.Handler {
 	a.registerUpstreamAdmin(mux)
 	mux.HandleFunc("POST /oauth2/event", a.eventReport)
 	if a.Config.Honeypots {
+		mux.HandleFunc("GET /README.md", a.readmeHoneypot)
+		mux.HandleFunc("POST /setup", a.suspendHoneypotAccount)
 		mux.HandleFunc("GET /backend", a.backendHoneypot)
 		mux.HandleFunc("POST /backend/migrate", a.suspendHoneypotAccount)
 		for _, decoy := range accountHoneypots {

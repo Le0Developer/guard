@@ -69,7 +69,7 @@ func TestAccountHoneypotSuspension(t *testing.T) {
 		t.Fatalf("anonymous submission got %d", w.Code)
 	}
 
-	decoys := append(accountHoneypots[:], struct{ Path, Label string }{"/backend/migrate", "Migrate and enable administrator access"})
+	decoys := append(accountHoneypots[:], struct{ Path, Label string }{"/backend/migrate", "Migrate and enable administrator access"}, struct{ Path, Label string }{"/setup", "Set up administrator access"})
 	for _, role := range []string{"User", "Admin"} {
 		for _, decoy := range decoys {
 			t.Run(role+"/"+decoy.Label, func(t *testing.T) {
@@ -82,9 +82,19 @@ func TestAccountHoneypotSuspension(t *testing.T) {
 					}
 
 				}
+				if decoy.Path == "/setup" {
+					pagePath = "/README.md"
+					if w := request(disabledHandler, http.MethodGet, pagePath, session, ""); w.Code != http.StatusNotFound {
+						t.Fatalf("disabled README returned %d", w.Code)
+					}
+				}
 				w, token := page(session, pagePath)
-				if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `action="`+decoy.Path+`" hidden inert`) {
-					t.Fatalf("missing hidden decoy in account page: status=%d", w.Code)
+				want := `action="` + decoy.Path + `" hidden inert`
+				if decoy.Path == "/setup" {
+					want = "POST /setup"
+				}
+				if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+					t.Fatalf("missing decoy: status=%d", w.Code)
 				}
 				if w := request(disabledHandler, http.MethodPost, decoy.Path, session, token); w.Code != http.StatusNotFound {
 					t.Fatalf("disabled route returned %d", w.Code)
@@ -119,5 +129,23 @@ func TestAccountHoneypotSuspension(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestReadmeHoneypot(t *testing.T) {
+	a := &App{}
+	w := httptest.NewRecorder()
+	a.readmeHoneypot(w, httptest.NewRequest("GET", "/README.md", nil))
+	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != "text/markdown; charset=utf-8" {
+		t.Fatalf("response: %d %v", w.Code, w.Header())
+	}
+	body := w.Body.String()
+	for _, want := range []string{"POST /setup", "/security", "/oauth2/userinfo", "csrf_token", "administrator"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("missing %q", want)
+		}
+	}
+	if strings.Contains(strings.ToLower(body), "guard") {
+		t.Fatal("README contains product name")
 	}
 }
