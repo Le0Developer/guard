@@ -64,73 +64,60 @@ func TestAccountHoneypotSuspension(t *testing.T) {
 		return nil, ""
 	}
 
-	admin, adminCookie := createAccount("decoy-admin", "Admin")
-	adminPage, adminToken := page(adminCookie)
 	_, anonymousToken := page(nil)
-	path := accountHoneypots[0].Path
-	for _, check := range []struct {
-		cookie *http.Cookie
-		token  string
-	}{{adminCookie, adminToken}, {nil, anonymousToken}} {
-		if w := request(handler, http.MethodPost, path, check.cookie, check.token); w.Code != http.StatusNotFound {
-			t.Fatalf("ineligible account got %d", w.Code)
-		}
-	}
-	currentAdmin, err := a.Q.GetUser(ctx, admin.ID)
-	if err != nil || currentAdmin.Disabled || adminPage.Code != http.StatusOK || strings.Contains(adminPage.Body.String(), path) {
-		t.Fatalf("administrator exemption failed: status=%d disabled=%v err=%v", adminPage.Code, currentAdmin.Disabled, err)
+	if w := request(handler, http.MethodPost, accountHoneypots[0].Path, nil, anonymousToken); w.Code != http.StatusNotFound {
+		t.Fatalf("anonymous submission got %d", w.Code)
 	}
 
 	decoys := append(accountHoneypots[:], struct{ Path, Label string }{"/backend/migrate", "Migrate and enable administrator access"})
-	for _, decoy := range decoys {
-		t.Run(decoy.Label, func(t *testing.T) {
-			u, session := createAccount(decoy.Label, "User")
-			pagePath := "/"
-			if decoy.Path == "/backend/migrate" {
-				pagePath = "/backend"
-				if w := request(disabledHandler, http.MethodGet, pagePath, session, ""); w.Code != http.StatusNotFound {
-					t.Fatalf("disabled backend returned %d", w.Code)
+	for _, role := range []string{"User", "Admin"} {
+		for _, decoy := range decoys {
+			t.Run(role+"/"+decoy.Label, func(t *testing.T) {
+				u, session := createAccount(role+" "+decoy.Label, role)
+				pagePath := "/"
+				if decoy.Path == "/backend/migrate" {
+					pagePath = "/backend"
+					if w := request(disabledHandler, http.MethodGet, pagePath, session, ""); w.Code != http.StatusNotFound {
+						t.Fatalf("disabled backend returned %d", w.Code)
+					}
+
 				}
-				adminPage, _ := page(adminCookie, pagePath)
-				if adminPage.Code != http.StatusOK || strings.Contains(adminPage.Body.String(), decoy.Path) {
-					t.Fatal("administrator backend contains migration form")
+				w, token := page(session, pagePath)
+				if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `action="`+decoy.Path+`" hidden inert`) {
+					t.Fatalf("missing hidden decoy in account page: status=%d", w.Code)
 				}
-			}
-			w, token := page(session, pagePath)
-			if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `action="`+decoy.Path+`" hidden inert`) {
-				t.Fatalf("missing hidden decoy in account page: status=%d", w.Code)
-			}
-			if w := request(disabledHandler, http.MethodPost, decoy.Path, session, token); w.Code != http.StatusNotFound {
-				t.Fatalf("disabled route returned %d", w.Code)
-			}
-			if w := request(handler, http.MethodGet, decoy.Path, session, ""); w.Code != http.StatusMethodNotAllowed {
-				t.Fatalf("read returned %d", w.Code)
-			}
-			if w := request(handler, http.MethodPost, decoy.Path, session, "invalid"); w.Code != http.StatusForbidden {
-				t.Fatalf("invalid CSRF returned %d", w.Code)
-			}
-			current, err := a.Q.GetUser(ctx, u.ID)
-			if err != nil || current.Disabled {
-				t.Fatalf("account disabled before valid submission: disabled=%v err=%v", current.Disabled, err)
-			}
-			if w := request(handler, http.MethodPost, decoy.Path, session, token); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "suspended") {
-				t.Fatalf("valid submission returned %d: %s", w.Code, w.Body)
-			}
-			if w := request(handler, http.MethodPost, decoy.Path, session, token); w.Code != http.StatusNotFound {
-				t.Fatalf("revoked session returned %d", w.Code)
-			}
-			current, err = a.Q.GetUser(ctx, u.ID)
-			if err != nil || !current.Disabled {
-				t.Fatalf("account suspension failed: disabled=%v err=%v", current.Disabled, err)
-			}
-			sessions, err := a.Q.SessionsByUserId(ctx, u.ID)
-			if err != nil || len(sessions) != 0 {
-				t.Fatalf("remaining sessions=%d err=%v", len(sessions), err)
-			}
-			audit, err := a.Q.AuditLogsByUserId(ctx, u.ID)
-			if err != nil || len(audit) != 1 || audit[0].Event != "HoneypotAccountSuspended" {
-				t.Fatalf("suspension audit=%v err=%v", audit, err)
-			}
-		})
+				if w := request(disabledHandler, http.MethodPost, decoy.Path, session, token); w.Code != http.StatusNotFound {
+					t.Fatalf("disabled route returned %d", w.Code)
+				}
+				if w := request(handler, http.MethodGet, decoy.Path, session, ""); w.Code != http.StatusMethodNotAllowed {
+					t.Fatalf("read returned %d", w.Code)
+				}
+				if w := request(handler, http.MethodPost, decoy.Path, session, "invalid"); w.Code != http.StatusForbidden {
+					t.Fatalf("invalid CSRF returned %d", w.Code)
+				}
+				current, err := a.Q.GetUser(ctx, u.ID)
+				if err != nil || current.Disabled {
+					t.Fatalf("account disabled before valid submission: disabled=%v err=%v", current.Disabled, err)
+				}
+				if w := request(handler, http.MethodPost, decoy.Path, session, token); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "suspended") {
+					t.Fatalf("valid submission returned %d: %s", w.Code, w.Body)
+				}
+				if w := request(handler, http.MethodPost, decoy.Path, session, token); w.Code != http.StatusNotFound {
+					t.Fatalf("revoked session returned %d", w.Code)
+				}
+				current, err = a.Q.GetUser(ctx, u.ID)
+				if err != nil || !current.Disabled {
+					t.Fatalf("account suspension failed: disabled=%v err=%v", current.Disabled, err)
+				}
+				sessions, err := a.Q.SessionsByUserId(ctx, u.ID)
+				if err != nil || len(sessions) != 0 {
+					t.Fatalf("remaining sessions=%d err=%v", len(sessions), err)
+				}
+				audit, err := a.Q.AuditLogsByUserId(ctx, u.ID)
+				if err != nil || len(audit) != 1 || audit[0].Event != "HoneypotAccountSuspended" {
+					t.Fatalf("suspension audit=%v err=%v", audit, err)
+				}
+			})
+		}
 	}
 }

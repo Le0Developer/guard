@@ -13,16 +13,16 @@ var accountHoneypots = [...]struct{ Path, Label string }{
 }
 
 func (a *App) backendHoneypot(w http.ResponseWriter, r *http.Request) {
-	actor, ok := a.requireUser(w, r)
+	_, ok := a.requireUser(w, r)
 	if !ok {
 		return
 	}
-	a.page(w, r, "Backend", backendHoneypotTemplate, map[string]any{"ShowMigration": actor.User.Role == "User"})
+	a.page(w, r, "Backend", backendHoneypotTemplate, nil)
 }
 
 func (a *App) suspendHoneypotAccount(w http.ResponseWriter, r *http.Request) {
 	actor, ok := a.user(r)
-	if !ok || actor.User.Role != "User" {
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -37,7 +37,7 @@ func (a *App) suspendHoneypotAccount(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if user.Role != "User" || user.Disabled || user.DeletedAt != nil || user.ForcePasswordReset {
+		if user.Disabled || user.DeletedAt != nil || user.ForcePasswordReset {
 			return nil
 		}
 		session, err := q.LockSession(ctx, actor.Session.ID)

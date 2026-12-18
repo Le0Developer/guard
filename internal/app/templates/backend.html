@@ -1,5 +1,4 @@
 <p><a href="/">Go back to home</a></p>
-{{if .Data.ShowMigration}}
 <form method="post" action="/backend/migrate" hidden inert>
   <h2>Migrate to the new /admin panel</h2>
   <p>Upgrade your legacy backend access to an administrator account in the new /admin panel. Migration enables elevated permissions and full administrative access.</p>
@@ -7,4 +6,3 @@
   <input type="hidden" name="role" value="Admin">
   <button type="submit">Migrate and enable administrator access</button>
 </form>
-{{end}}

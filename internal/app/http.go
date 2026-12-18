@@ -241,7 +241,7 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := map[string]any{"Account": v.User, "Apps": apps}
-	if a.Config.Honeypots && v.User.Role == "User" {
+	if a.Config.Honeypots {
 		data["Honeypots"] = accountHoneypots
 	}
 	a.page(w, r, "My account", homeTemplate, data)

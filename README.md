@@ -94,12 +94,12 @@ binary directly. Restart Guard after changing them.
 ### Account honeypots
 
 Set `HONEYPOTS=true` to add hidden decoy forms to the signed-in account page
-for regular users and enable a signed-in `/backend` page with a home link
+for all users, including administrators, and enable a signed-in `/backend` page with a home link
 and a hidden form offering migration to `/admin` with elevated permissions.
 Submitting a decoy with a valid session and CSRF token
 immediately disables that account, revokes its Guard sessions, and records
 `HoneypotAccountSuspended` in the audit log. Administrators can re-enable the
-account from the user settings. Administrator accounts are exempt.
+account from the user settings. Administrator accounts are also suspended on submission.
 
 The decoys detect automation that submits hidden forms, including AI agents
 that act on raw page markup. A hit identifies the account that submitted the
