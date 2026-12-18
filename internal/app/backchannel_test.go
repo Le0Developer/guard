@@ -72,7 +72,7 @@ func fmtID[T ~int64](id T) string { return strconv.FormatInt(int64(id), 10) }
 func backchannelFixture(t *testing.T, endpoint string) (oauthFixture, map[string]any) {
 	t.Helper()
 	f := newOAuthFixture(t)
-	c, e := f.a.Q.SetClientBackchannelLogout(context.Background(), db.SetClientBackchannelLogoutParams{ID: f.client.ID, BackchannelLogoutUri: endpoint, BackchannelLogoutSessionRequired: true})
+	c, e := f.a.Q.SetClientBackchannelLogout(context.Background(), db.SetClientBackchannelLogoutParams{ID: f.client.ID, BackchannelLogoutUri: endpoint})
 	if e != nil {
 		t.Fatal(e)
 	}

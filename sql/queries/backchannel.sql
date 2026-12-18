@@ -1,5 +1,5 @@
 -- name: SetClientBackchannelLogout :one
-UPDATE clients SET backchannel_logout_uri = $2, backchannel_logout_session_required = $3, updated_at=now() WHERE id=$1 RETURNING *;
+UPDATE clients SET backchannel_logout_uri = $2, updated_at=now() WHERE id=$1 RETURNING *;
 
 -- name: UpsertOIDCSession :one
 INSERT INTO oidc_sessions (client_id, session_id, user_id, sid) VALUES ($1,$2,$3,$4)

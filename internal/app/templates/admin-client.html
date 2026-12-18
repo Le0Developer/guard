@@ -24,10 +24,6 @@
     <legend>OpenID Connect back-channel logout</legend>
     <label for="backchannel-logout-uri">Logout URI (optional)</label>
     <input id="backchannel-logout-uri" name="backchannel_logout_uri" type="url" maxlength="2048" value="{{.Data.Target.BackchannelLogoutUri}}">
-    <label>
-      <input type="checkbox" name="backchannel_logout_session_required" {{if .Data.Target.BackchannelLogoutSessionRequired}}checked{{end}}>
-      Require session identifier (sid)
-    </label>
   </fieldset>
   <fieldset>
     <legend>Access journal</legend>

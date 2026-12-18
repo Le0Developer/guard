@@ -55,22 +55,21 @@ type AuthorizationCode struct {
 }
 
 type Client struct {
-	ID                               ids.ClientID `json:"id"`
-	Name                             string       `json:"name"`
-	Slug                             string       `json:"slug"`
-	ClientType                       string       `json:"client_type"`
-	ClientID                         string       `json:"client_id"`
-	ClientSecret                     string       `json:"client_secret"`
-	SessionLifetimeS                 int32        `json:"session_lifetime_s"`
-	RequirePkce                      bool         `json:"require_pkce"`
-	DetailedLogging                  bool         `json:"detailed_logging"`
-	AllowEventReports                bool         `json:"allow_event_reports"`
-	CreatedAt                        time.Time    `json:"created_at"`
-	UpdatedAt                        time.Time    `json:"updated_at"`
-	DeletedAt                        *time.Time   `json:"deleted_at"`
-	BackchannelLogoutUri             string       `json:"backchannel_logout_uri"`
-	BackchannelLogoutSessionRequired bool         `json:"backchannel_logout_session_required"`
-	Disabled                         bool         `json:"disabled"`
+	ID                   ids.ClientID `json:"id"`
+	Name                 string       `json:"name"`
+	Slug                 string       `json:"slug"`
+	ClientType           string       `json:"client_type"`
+	ClientID             string       `json:"client_id"`
+	ClientSecret         string       `json:"client_secret"`
+	SessionLifetimeS     int32        `json:"session_lifetime_s"`
+	RequirePkce          bool         `json:"require_pkce"`
+	DetailedLogging      bool         `json:"detailed_logging"`
+	AllowEventReports    bool         `json:"allow_event_reports"`
+	CreatedAt            time.Time    `json:"created_at"`
+	UpdatedAt            time.Time    `json:"updated_at"`
+	DeletedAt            *time.Time   `json:"deleted_at"`
+	BackchannelLogoutUri string       `json:"backchannel_logout_uri"`
+	Disabled             bool         `json:"disabled"`
 }
 
 type ClientAccessRule struct {

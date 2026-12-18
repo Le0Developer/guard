@@ -106,7 +106,7 @@ func adminAuditSnapshot(ctx context.Context, q *db.Queries, target any) (*adminA
 		f["name"], f["client_type"], f["client_id"], f["slug"] = c.Name, c.ClientType, c.ClientID, c.Slug
 		f["session_lifetime_s"], f["require_pkce"], f["disabled"] = c.SessionLifetimeS, c.RequirePkce, c.Disabled
 		f["detailed_logging"], f["allow_event_reports"], f["deleted"] = c.DetailedLogging, c.AllowEventReports, c.DeletedAt != nil
-		f["backchannel_logout_uri"], f["backchannel_logout_session_required"] = c.BackchannelLogoutUri, c.BackchannelLogoutSessionRequired
+		f["backchannel_logout_uri"] = c.BackchannelLogoutUri
 		s.credentials["client_secret_changed"] = c.ClientSecret
 		rules, err := q.ClientAccessRulesByClientId(ctx, id)
 		if err != nil {

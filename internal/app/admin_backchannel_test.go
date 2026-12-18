@@ -46,7 +46,7 @@ func TestAdminBackchannelPersistedLifecycle(t *testing.T) {
 		mux.ServeHTTP(w, r)
 		return w
 	}
-	form := url.Values{"name": {"App"}, "client_type": {"Oidc"}, "session_lifetime_s": {"3600"}, "backchannel_logout_uri": {"https://app.example/logout"}, "backchannel_logout_session_required": {"on"}}
+	form := url.Values{"name": {"App"}, "client_type": {"Oidc"}, "session_lifetime_s": {"3600"}, "backchannel_logout_uri": {"https://app.example/logout"}}
 	if w := request("POST", "/admin/clients", form); w.Code != 303 {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -56,32 +56,31 @@ func TestAdminBackchannelPersistedLifecycle(t *testing.T) {
 	}
 	c := clients[0]
 	path := fmt.Sprintf("/admin/clients/%d", c.ID)
-	check := func(uri string, required bool) {
+	check := func(uri string) {
 		t.Helper()
 		c, err = a.Q.GetClient(ctx, c.ID)
-		if err != nil || c.BackchannelLogoutUri != uri || c.BackchannelLogoutSessionRequired != required {
+		if err != nil || c.BackchannelLogoutUri != uri {
 			t.Fatalf("settings: %+v %v", c, err)
 		}
 	}
-	check("https://app.example/logout", true)
+	check("https://app.example/logout")
 	if w := request("GET", path, nil); w.Code != 200 || !strings.Contains(w.Body.String(), `name="backchannel_logout_uri"`) || !strings.Contains(w.Body.String(), `value="https://app.example/logout"`) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	form.Set("backchannel_logout_uri", "http://[::1]:8000/logout")
-	form.Del("backchannel_logout_session_required")
 	if w := request("POST", path, form); w.Code != 303 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	check("http://[::1]:8000/logout", false)
+	check("http://[::1]:8000/logout")
 	if w := request("POST", path+"/rotate-secret", url.Values{"confirm": {"rotate"}}); w.Code != 303 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	check("http://[::1]:8000/logout", false)
+	check("http://[::1]:8000/logout")
 	form.Set("client_type", "ForwardAuth")
 	if w := request("POST", path, form); w.Code != 303 {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	check("", false)
+	check("")
 }
 
 func TestValidateLogoutURIDevelopment(t *testing.T) {

@@ -1,0 +1,1 @@
+ALTER TABLE clients DROP COLUMN backchannel_logout_session_required;

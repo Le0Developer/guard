@@ -26,9 +26,8 @@ func (a *App) adminWriteClient(w http.ResponseWriter, r *http.Request, actor *id
 		return adminInvalid("Choose OpenID Connect, Forward auth or SAML.")
 	}
 	logoutURI := r.PostForm.Get("backchannel_logout_uri")
-	logoutRequired := r.PostForm.Has("backchannel_logout_session_required")
 	if kind != "Oidc" {
-		logoutURI, logoutRequired = "", false
+		logoutURI = ""
 	} else if err := validateLogoutURI(logoutURI); err != nil {
 		return adminInvalid(err.Error())
 	}
@@ -90,7 +89,7 @@ func (a *App) adminWriteClient(w http.ResponseWriter, r *http.Request, actor *id
 		if e != nil {
 			return e
 		}
-		c, e = q.SetClientBackchannelLogout(r.Context(), db.SetClientBackchannelLogoutParams{ID: id, BackchannelLogoutUri: logoutURI, BackchannelLogoutSessionRequired: logoutRequired})
+		c, e = q.SetClientBackchannelLogout(r.Context(), db.SetClientBackchannelLogoutParams{ID: id, BackchannelLogoutUri: logoutURI})
 		if e != nil {
 			return e
 		}

@@ -244,17 +244,16 @@ func (q *Queries) RetryLogoutDelivery(ctx context.Context, arg RetryLogoutDelive
 }
 
 const setClientBackchannelLogout = `-- name: SetClientBackchannelLogout :one
-UPDATE clients SET backchannel_logout_uri = $2, backchannel_logout_session_required = $3, updated_at=now() WHERE id=$1 RETURNING id, name, slug, client_type, client_id, client_secret, session_lifetime_s, require_pkce, detailed_logging, allow_event_reports, created_at, updated_at, deleted_at, backchannel_logout_uri, backchannel_logout_session_required, disabled
+UPDATE clients SET backchannel_logout_uri = $2, updated_at=now() WHERE id=$1 RETURNING id, name, slug, client_type, client_id, client_secret, session_lifetime_s, require_pkce, detailed_logging, allow_event_reports, created_at, updated_at, deleted_at, backchannel_logout_uri, disabled
 `
 
 type SetClientBackchannelLogoutParams struct {
-	ID                               ids.ClientID `json:"id"`
-	BackchannelLogoutUri             string       `json:"backchannel_logout_uri"`
-	BackchannelLogoutSessionRequired bool         `json:"backchannel_logout_session_required"`
+	ID                   ids.ClientID `json:"id"`
+	BackchannelLogoutUri string       `json:"backchannel_logout_uri"`
 }
 
 func (q *Queries) SetClientBackchannelLogout(ctx context.Context, arg SetClientBackchannelLogoutParams) (Client, error) {
-	row := q.db.QueryRow(ctx, setClientBackchannelLogout, arg.ID, arg.BackchannelLogoutUri, arg.BackchannelLogoutSessionRequired)
+	row := q.db.QueryRow(ctx, setClientBackchannelLogout, arg.ID, arg.BackchannelLogoutUri)
 	var i Client
 	err := row.Scan(
 		&i.ID,
@@ -271,7 +270,6 @@ func (q *Queries) SetClientBackchannelLogout(ctx context.Context, arg SetClientB
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.BackchannelLogoutUri,
-		&i.BackchannelLogoutSessionRequired,
 		&i.Disabled,
 	)
 	return i, err

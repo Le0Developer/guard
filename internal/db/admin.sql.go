@@ -322,7 +322,7 @@ func (q *Queries) LockClientsForGroupDeletion(ctx context.Context) error {
 }
 
 const setClientDisabled = `-- name: SetClientDisabled :one
-UPDATE clients SET disabled = $2, updated_at = now() WHERE id = $1 RETURNING id, name, slug, client_type, client_id, client_secret, session_lifetime_s, require_pkce, detailed_logging, allow_event_reports, created_at, updated_at, deleted_at, backchannel_logout_uri, backchannel_logout_session_required, disabled
+UPDATE clients SET disabled = $2, updated_at = now() WHERE id = $1 RETURNING id, name, slug, client_type, client_id, client_secret, session_lifetime_s, require_pkce, detailed_logging, allow_event_reports, created_at, updated_at, deleted_at, backchannel_logout_uri, disabled
 `
 
 type SetClientDisabledParams struct {
@@ -348,7 +348,6 @@ func (q *Queries) SetClientDisabled(ctx context.Context, arg SetClientDisabledPa
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.BackchannelLogoutUri,
-		&i.BackchannelLogoutSessionRequired,
 		&i.Disabled,
 	)
 	return i, err
