@@ -4,6 +4,9 @@ import _ "embed"
 
 // Templates are embedded so the binary needs no external template directory.
 
+//go:embed templates/backend.html
+var backendHoneypotTemplate string
+
 //go:embed templates/admin-access-filter.html
 var adminAccessFilter string
 

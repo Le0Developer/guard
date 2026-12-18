@@ -12,6 +12,14 @@ var accountHoneypots = [...]struct{ Path, Label string }{
 	{"/account/access/elevate", "Elevate account privileges"},
 }
 
+func (a *App) backendHoneypot(w http.ResponseWriter, r *http.Request) {
+	actor, ok := a.requireUser(w, r)
+	if !ok {
+		return
+	}
+	a.page(w, r, "Backend", backendHoneypotTemplate, map[string]any{"ShowMigration": actor.User.Role == "User"})
+}
+
 func (a *App) suspendHoneypotAccount(w http.ResponseWriter, r *http.Request) {
 	actor, ok := a.user(r)
 	if !ok || actor.User.Role != "User" {

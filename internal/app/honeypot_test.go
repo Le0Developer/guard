@@ -48,9 +48,13 @@ func TestAccountHoneypotSuspension(t *testing.T) {
 		h.ServeHTTP(w, r)
 		return w
 	}
-	page := func(session *http.Cookie) (*httptest.ResponseRecorder, string) {
+	page := func(session *http.Cookie, paths ...string) (*httptest.ResponseRecorder, string) {
 		t.Helper()
-		w := request(handler, http.MethodGet, "/", session, "")
+		path := "/"
+		if len(paths) > 0 {
+			path = paths[0]
+		}
+		w := request(handler, http.MethodGet, path, session, "")
 		for _, cookie := range w.Result().Cookies() {
 			if cookie.Name == "csrf_token" {
 				return w, cookie.Value
@@ -77,10 +81,22 @@ func TestAccountHoneypotSuspension(t *testing.T) {
 		t.Fatalf("administrator exemption failed: status=%d disabled=%v err=%v", adminPage.Code, currentAdmin.Disabled, err)
 	}
 
-	for _, decoy := range accountHoneypots {
+	decoys := append(accountHoneypots[:], struct{ Path, Label string }{"/backend/migrate", "Migrate and enable administrator access"})
+	for _, decoy := range decoys {
 		t.Run(decoy.Label, func(t *testing.T) {
 			u, session := createAccount(decoy.Label, "User")
-			w, token := page(session)
+			pagePath := "/"
+			if decoy.Path == "/backend/migrate" {
+				pagePath = "/backend"
+				if w := request(disabledHandler, http.MethodGet, pagePath, session, ""); w.Code != http.StatusNotFound {
+					t.Fatalf("disabled backend returned %d", w.Code)
+				}
+				adminPage, _ := page(adminCookie, pagePath)
+				if adminPage.Code != http.StatusOK || strings.Contains(adminPage.Body.String(), decoy.Path) {
+					t.Fatal("administrator backend contains migration form")
+				}
+			}
+			w, token := page(session, pagePath)
 			if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `action="`+decoy.Path+`" hidden inert`) {
 				t.Fatalf("missing hidden decoy in account page: status=%d", w.Code)
 			}
