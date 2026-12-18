@@ -10,4 +10,5 @@
 
 /guard
 /coverage.out
+/docs/
 !/.env.example

@@ -217,7 +217,7 @@ func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	hash := a.dummyPassword
-	if err == nil && !user.Disabled && user.DeletedAt == nil && user.Password != "" {
+	if err == nil && user.DeletedAt == nil && user.Password != "" {
 		hash = user.Password
 	}
 	accepted := false
@@ -227,13 +227,17 @@ func (a *App) passwordLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !accepted || err != nil || user.Disabled || user.DeletedAt != nil || user.Password == "" {
+		message := "Invalid username or password."
+		if accepted && err == nil && user.Disabled && user.DeletedAt == nil && user.Password != "" {
+			message = "This account has been suspended. Contact your administrator."
+		}
 		if err == nil {
 			if err = a.audit(r.Context(), a.Q, user.ID, "LoginFailed", map[string]string{"ip": ip}); err != nil {
 				slog.Error("login failure audit", "error", err)
 			}
 		}
 		w.WriteHeader(401)
-		a.passwordPage(w, r, login, "Invalid username or password.")
+		a.passwordPage(w, r, login, message)
 		return
 	}
 	if err = a.afterPrimary(w, r, user, login); err != nil {
