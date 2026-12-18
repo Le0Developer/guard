@@ -2,6 +2,9 @@ package app
 
 import _ "embed"
 
+//go:embed templates/not-found.html
+var notFoundTemplate string
+
 // Templates are embedded so the binary needs no external template directory.
 
 //go:embed templates/backend.html

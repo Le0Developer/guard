@@ -207,7 +207,24 @@ func (a *App) Handler() http.Handler {
 			mux.HandleFunc("POST "+decoy.Path, a.suspendHoneypotAccount)
 		}
 	}
-	return a.middleware(mux)
+	return a.middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// An empty pattern includes both missing routes and method mismatches.
+		// Let the mux preserve its 405 response for an existing route.
+		_, pattern := mux.Handler(r)
+		if pattern == "" {
+			probe := r.Clone(r.Context())
+			for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodOptions} {
+				probe.Method = method
+				if _, matched := mux.Handler(probe); matched != "" {
+					mux.ServeHTTP(w, r)
+					return
+				}
+			}
+			a.pageStatus(w, r, http.StatusNotFound, "404 · Page not found", notFoundTemplate, nil)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	}))
 }
 func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {

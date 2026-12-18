@@ -110,6 +110,10 @@ func jsonResponse(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 func (a *App) page(w http.ResponseWriter, r *http.Request, title, body string, data any) {
+	a.pageStatus(w, r, http.StatusOK, title, body, data)
+}
+
+func (a *App) pageStatus(w http.ResponseWriter, r *http.Request, status int, title, body string, data any) {
 	t, err := template.New("page").Funcs(template.FuncMap{"asset": assetPath}).Parse(layout + adminNavigation + adminCSRF + `{{define "content"}}` + body + `{{end}}`)
 	if err != nil {
 		a.serverError(w, r, err)
@@ -128,6 +132,7 @@ func (a *App) page(w http.ResponseWriter, r *http.Request, title, body string, d
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
 	_, _ = w.Write(b)
 }
 
